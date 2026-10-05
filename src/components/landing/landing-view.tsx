@@ -144,6 +144,12 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
     <li key={f.id} className="flex items-start gap-2"><Check className="mt-0.5 size-4 shrink-0 text-chart" aria-hidden="true" />{f.label}</li>
   );
 
+  // A wide mood image above a section's list; decorative, so no alt text.
+  const sectionImage = (url: string) => url && (
+    // eslint-disable-next-line @next/next/no-img-element -- image of unknown aspect; ImageKit resizes it
+    <img src={withTransform(url, "w-1200")} alt="" loading="lazy" className="lp-card mb-5 block h-auto w-full" />
+  );
+
   const render: Record<SectionKey, () => React.ReactNode> = {
     products: () => combo && (
       <Section eyebrow={t("productsEyebrow")} title={t("productsTitle")}>
@@ -233,6 +239,7 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
 
     pain: () => content.painPoints.length > 0 && (
       <Section title={content.painTitle || "Has this ever happened to you?"}>
+        {sectionImage(content.painImageUrl)}
         <ul className="flex flex-col gap-3">
           {content.painPoints.map((p) => (
             <li key={p} className="lp-card flex items-start gap-3 p-4">
@@ -246,6 +253,7 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
 
     forYou: () => content.forYou.length > 0 && (
       <Section title={content.forYouTitle || "This is for you if…"}>
+        {sectionImage(content.forYouImageUrl)}
         <ul className="grid gap-3 sm:grid-cols-2">
           {content.forYou.map((p) => (
             <li key={p} className="lp-card flex items-start gap-3 p-4">{check}<span>{p}</span></li>

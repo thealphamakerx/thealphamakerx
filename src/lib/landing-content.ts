@@ -80,9 +80,13 @@ export const landingContentSchema = z.object({
 
   painTitle: text(160),
   painPoints: list(text(300), 20),
+  /** A wide image shown above the pain points. */
+  painImageUrl: text(500),
 
   forYouTitle: text(160),
   forYou: list(text(300), 20),
+  /** A wide image shown above the "for you" reasons. */
+  forYouImageUrl: text(500),
 
   insideTitle: text(160),
   inside: list(z.object({ title: text(160), description: text(600) }), 30),

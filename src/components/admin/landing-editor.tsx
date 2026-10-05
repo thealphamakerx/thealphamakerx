@@ -210,11 +210,17 @@ export function LandingEditor({ page, products, offers }: { page: Page; products
 
       <Section title="Pain points" hint="“Has this ever happened to you?” — problems the reader recognises">
         <Field label="Section title"><TextInput value={content.painTitle} placeholder="Has this ever happened to you?" onChange={(e) => set({ painTitle: e.target.value })} /></Field>
+        <Field label="Image (optional)" hint="Shown above the list. Wide (16:9) works best.">
+          <MediaField kind="image" folder="landing" value={content.painImageUrl} onChange={(painImageUrl) => set({ painImageUrl })} />
+        </Field>
         <LinesField label="Pain points" rows={6} value={content.painPoints} onChange={(painPoints) => set({ painPoints })} />
       </Section>
 
       <Section title="Who it's for" hint="“This is for you if…”">
         <Field label="Section title"><TextInput value={content.forYouTitle} placeholder="This is for you if…" onChange={(e) => set({ forYouTitle: e.target.value })} /></Field>
+        <Field label="Image (optional)" hint="Shown above the list. Wide (16:9) works best.">
+          <MediaField kind="image" folder="landing" value={content.forYouImageUrl} onChange={(forYouImageUrl) => set({ forYouImageUrl })} />
+        </Field>
         <LinesField label="Reasons" rows={6} value={content.forYou} onChange={(forYou) => set({ forYou })} />
       </Section>
 
