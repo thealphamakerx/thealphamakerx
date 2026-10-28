@@ -1,6 +1,11 @@
-import { landingMetadata, renderLanding } from "@/components/landing/render-landing";
+import { landingMetadata, publishedLandingParams, renderLanding } from "@/components/landing/render-landing";
 
-export const dynamic = "force-dynamic";
+// Cached and served instantly; rebuilt every 5 minutes, or right away when the page is saved in admin.
+export const revalidate = 300;
+
+export async function generateStaticParams() {
+  return (await publishedLandingParams()).map(({ slug }) => ({ slug }));
+}
 
 export async function generateMetadata({ params }: PageProps<"/lp/[slug]">) {
   return landingMetadata({ slug: (await params).slug });

@@ -11,6 +11,7 @@ import {
   productFileKey,
   productFileKeyPrefix,
 } from "@/lib/product-file-kinds";
+import { refreshStorefront } from "@/lib/revalidate";
 
 async function isAdmin(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
@@ -94,5 +95,6 @@ export async function DELETE(request: NextRequest) {
   await db.orm.public.Product.where({ id: productId }).update(productFileColumns(kind, null));
   await deleteObject(key).catch((error) => console.error(`Could not delete file ${key}`, error));
 
+  refreshStorefront();
   return NextResponse.json({ ok: true });
 }

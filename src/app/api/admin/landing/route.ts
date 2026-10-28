@@ -5,6 +5,7 @@ import { getAdminSession } from "@/lib/admin-auth";
 import { SLUG_RE, defaultComboLandingContent, defaultLandingContent } from "@/lib/landing";
 import { getAllOffers } from "@/lib/offers";
 import { isUniqueViolation } from "@/lib/admin-offers";
+import { refreshStorefront } from "@/lib/revalidate";
 
 /**
  * New landing page for a product (or a combo, with `offerId`), pre-filled from
@@ -37,6 +38,7 @@ export async function POST(request: NextRequest) {
 async function create({ content, ...fields }: { name: string; slug: string; productId: string; content: unknown }) {
   try {
     const page = await db.orm.public.LandingPage.create({ ...fields, isActive: false, content: JSON.stringify(content) });
+    refreshStorefront();
     return NextResponse.json({ id: page.id }, { status: 201 });
   } catch (error) {
     if (isUniqueViolation(error)) return NextResponse.json({ error: "That URL slug is already used." }, { status: 409 });

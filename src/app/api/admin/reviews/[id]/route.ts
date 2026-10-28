@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { refreshStorefront } from "@/lib/revalidate";
 
 export async function PATCH(
   request: NextRequest,
@@ -20,5 +21,6 @@ export async function PATCH(
 
   await db.orm.public.Review.where({ id }).update({ status });
 
+  refreshStorefront();
   return NextResponse.json({ ok: true });
 }

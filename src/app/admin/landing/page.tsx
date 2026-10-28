@@ -82,7 +82,7 @@ export default async function AdminLandingPagesPage() {
                       <Link href={`/admin/landing/${page.id}`} className="inline-flex items-center rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-secondary/40">
                         Edit
                       </Link>
-                      <a href={`/lp/${page.slug}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+                      <a href={page.isActive ? `/lp/${page.slug}` : `/lp/preview/${page.slug}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
                         {page.isActive ? "View" : "Preview"} <ExternalLink className="size-3.5" />
                       </a>
                     </td>

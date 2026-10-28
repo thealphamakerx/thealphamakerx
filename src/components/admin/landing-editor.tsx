@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, Eye, EyeOff, PanelRightC
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { formatPrice } from "@/lib/pricing";
-import { DEFAULT_LABELS, LANGUAGES, SECTION_NAMES, sectionOrder, type LabelKey, type LandingContent } from "@/lib/landing-content";
+import { DEFAULT_LABELS, LANGUAGES, sectionName, sectionOrder, type LabelKey, type LandingContent } from "@/lib/landing-content";
 import { cn } from "@/lib/utils";
 import { Field, LinesField, ProductPicker, RepeatableList, RupeeInput, TextArea, TextInput, inputClass, slugify } from "./form-fields";
 import { MediaField } from "@/components/media/media-field";
@@ -138,7 +138,7 @@ export function LandingEditor({ page, products, offers }: { page: Page; products
           {order.map((section, i) => (
             <div key={section.key} className={cn("flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm", !section.visible && "opacity-60")}>
               <span className="w-5 text-xs tabular-nums text-muted-foreground">{i + 1}</span>
-              <span className="min-w-0 flex-1">{SECTION_NAMES[section.key]}</span>
+              <span className="min-w-0 flex-1">{sectionName(content, section.key)}</span>
               <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => moveSection(i, i - 1)} className="rounded p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"><ArrowUp className="size-4" /></button>
               <button type="button" aria-label="Move down" disabled={i === order.length - 1} onClick={() => moveSection(i, i + 1)} className="rounded p-1 text-muted-foreground hover:text-foreground disabled:opacity-30"><ArrowDown className="size-4" /></button>
               <button
@@ -230,15 +230,96 @@ export function LandingEditor({ page, products, offers }: { page: Page; products
           label="Items"
           items={content.inside}
           onChange={(inside) => set({ inside })}
-          empty={() => ({ title: "", description: "" })}
+          empty={() => ({ title: "", description: "", tag: "", imageUrl: "" })}
           addLabel="Add item"
           render={(item, update) => (
             <>
+              <TextInput placeholder="Small label (optional), e.g. Week 1 • Self-image" value={item.tag} onChange={(e) => update({ tag: e.target.value })} />
               <TextInput placeholder="Title" value={item.title} onChange={(e) => update({ title: e.target.value })} />
               <TextArea rows={2} placeholder="Description (optional)" value={item.description} onChange={(e) => update({ description: e.target.value })} />
+              <Field label="Image (optional)" hint="Shown above the item, uncropped. Items with images show two per row on wide screens.">
+                <MediaField kind="image" folder="landing" value={item.imageUrl} onChange={(imageUrl) => update({ imageUrl })} />
+              </Field>
             </>
           )}
         />
+      </Section>
+
+      <Section title="Custom sections" hint="Your own sections — a story, principles, a comparison… Place them in Layout">
+        <RepeatableList
+          label="Sections"
+          items={content.blocks}
+          onChange={(blocks) => set({ blocks })}
+          empty={() => ({
+            id: Math.random().toString(36).slice(2, 10),
+            eyebrow: "", title: "", imageUrl: "", body: "", quote: "", points: [], pointStyle: "bullet" as const, columns: [], after: "", showButton: false,
+          })}
+          addLabel="Add section"
+          render={(block, update) => (
+            <>
+              <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
+                <TextInput placeholder="Small heading (optional)" value={block.eyebrow} onChange={(e) => update({ eyebrow: e.target.value })} />
+                <TextInput placeholder="Title (optional)" value={block.title} onChange={(e) => update({ title: e.target.value })} />
+              </div>
+              <Field label="Image (optional)"><MediaField kind="image" folder="landing" value={block.imageUrl} onChange={(imageUrl) => update({ imageUrl })} /></Field>
+              <Field label="Text" hint="Leave a blank line between paragraphs. {price} and {originalPrice} show the live price.">
+                <TextArea rows={5} value={block.body} onChange={(e) => update({ body: e.target.value })} />
+              </Field>
+              <Field label="Highlighted quote (optional)"><TextArea rows={2} value={block.quote} onChange={(e) => update({ quote: e.target.value })} /></Field>
+              <Field label="Points" hint="One per line. Add a bold title with “Title | text”.">
+                <div className="flex flex-col gap-2">
+                  <select className={inputClass} value={block.pointStyle} onChange={(e) => update({ pointStyle: e.target.value as typeof block.pointStyle })}>
+                    <option value="bullet">Bullets</option>
+                    <option value="number">Numbered cards (01, 02, 03)</option>
+                    <option value="check">Ticks ✓</option>
+                    <option value="cross">Crosses ✗</option>
+                  </select>
+                  <TextArea
+                    rows={4}
+                    value={block.points.map((pt) => (pt.title ? `${pt.title} | ${pt.text}` : pt.text)).join("\n")}
+                    onChange={(e) => update({
+                      points: e.target.value.split("\n").map((line) => {
+                        const at = line.indexOf(" | ");
+                        return at < 1 ? { title: "", text: line } : { title: line.slice(0, at), text: line.slice(at + 3) };
+                      }),
+                    })}
+                  />
+                </div>
+              </Field>
+              <Field label="Comparison cards (optional, up to 3)" hint="Side-by-side cards, e.g. two to avoid (✗) and one to aim for (✓).">
+                <RepeatableList
+                  label="Cards"
+                  items={block.columns}
+                  onChange={(columns) => update({ columns: columns.slice(0, 3) })}
+                  empty={() => ({ tag: "", title: "", tone: "bad" as const, points: [], note: "" })}
+                  addLabel="Add card"
+                  render={(col, updateCol) => (
+                    <>
+                      <div className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
+                        <TextInput placeholder="Small label" value={col.tag} onChange={(e) => updateCol({ tag: e.target.value })} />
+                        <TextInput placeholder="Title" value={col.title} onChange={(e) => updateCol({ title: e.target.value })} />
+                        <select className={inputClass} value={col.tone} onChange={(e) => updateCol({ tone: e.target.value as typeof col.tone })}>
+                          <option value="bad">✗ Avoid</option>
+                          <option value="good">✓ Aim for</option>
+                        </select>
+                      </div>
+                      <LinesField label="Points" rows={4} value={col.points} onChange={(points) => updateCol({ points })} />
+                      <TextInput placeholder="Note at the bottom (optional)" value={col.note} onChange={(e) => updateCol({ note: e.target.value })} />
+                    </>
+                  )}
+                />
+              </Field>
+              <Field label="Text after (optional)"><TextArea rows={3} value={block.after} onChange={(e) => update({ after: e.target.value })} /></Field>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={block.showButton} onChange={(e) => update({ showButton: e.target.checked })} className="size-4 accent-[var(--primary)]" />
+                Show the buy button at the end
+              </label>
+            </>
+          )}
+        />
+        {content.blocks.length > 0 && (
+          <p className="text-xs text-muted-foreground">New sections appear at the end of the page — move them under Layout.</p>
+        )}
       </Section>
 
       <Section title="Bonuses" hint="Extras included free, with their value">
@@ -352,6 +433,8 @@ export function LandingEditor({ page, products, offers }: { page: Page; products
             ["valueIncluded", "Value summary: included line"],
             ["valueTotal", "Value summary: “total value”"],
             ["valueToday", "Value summary: “today”"],
+            ["ratingsTitle", "Ratings summary: title"],
+            ["ratingsCount", "Ratings summary: “ratings” word"],
             ["faqEyebrow", "FAQ: small heading"],
             ["faqTitle", "FAQ: title"],
             ["offersEyebrow", "Packs: small heading"],
@@ -373,6 +456,27 @@ export function LandingEditor({ page, products, offers }: { page: Page; products
             </Field>
           ))}
         </div>
+      </Section>
+
+      <Section title="Footer links" hint="Contact links at the bottom of the page — Telegram, Instagram, email…">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Name"><TextInput value={content.footer.brand} placeholder="THE ALPHA MAKER X" onChange={(e) => set({ footer: { ...content.footer, brand: e.target.value } })} /></Field>
+          <Field label="Tagline"><TextInput value={content.footer.tagline} onChange={(e) => set({ footer: { ...content.footer, tagline: e.target.value } })} /></Field>
+        </div>
+        <RepeatableList
+          label="Links"
+          items={content.footer.links}
+          onChange={(links) => set({ footer: { ...content.footer, links } })}
+          empty={() => ({ label: "", url: "" })}
+          addLabel="Add link"
+          render={(link, update) => (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <TextInput placeholder="Button text" value={link.label} onChange={(e) => update({ label: e.target.value })} />
+              <TextInput placeholder="https://… or mailto:…" value={link.url} onChange={(e) => update({ url: e.target.value })} />
+            </div>
+          )}
+        />
+        <Field label="Small text under the links"><TextArea rows={2} value={content.footer.note} onChange={(e) => set({ footer: { ...content.footer, note: e.target.value } })} /></Field>
       </Section>
 
       <Section title="Closing" hint="Last push after the checkout">
@@ -401,7 +505,7 @@ export function LandingEditor({ page, products, offers }: { page: Page; products
               {/* Desktop preview renders at 1280px and is scaled down to fit the panel. */}
               <iframe
                 key={previewKey}
-                src={`/lp/${savedSlug}`}
+                src={`/lp/preview/${savedSlug}`}
                 title="Landing page preview"
                 className="origin-top-left border-0"
                 style={previewWidth === "mobile"
@@ -421,7 +525,7 @@ export function LandingEditor({ page, products, offers }: { page: Page; products
           <button type="button" onClick={() => setPreview((p) => !p)} className="hidden h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm hover:bg-secondary/40 xl:inline-flex">
             {preview ? <PanelRightClose className="size-4" /> : <PanelRightOpen className="size-4" />} {preview ? "Hide preview" : "Show preview"}
           </button>
-          <a href={`/lp/${savedSlug}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm hover:bg-secondary/40">
+          <a href={meta.isActive ? `/lp/${savedSlug}` : `/lp/preview/${savedSlug}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm hover:bg-secondary/40">
             {meta.isActive ? "View" : "Preview"} <ExternalLink className="size-3.5" />
           </a>
           <Button variant="ghost" className="text-destructive" onClick={remove}>Delete</Button>
@@ -442,9 +546,15 @@ function cleanContent(c: LandingContent): LandingContent {
     painPoints: lines(c.painPoints),
     forYou: lines(c.forYou),
     inside: c.inside.filter((i) => i.title.trim()),
+    blocks: c.blocks.map((b) => ({
+      ...b,
+      points: b.points.map((pt) => ({ title: pt.title.trim(), text: pt.text.trim() })).filter((pt) => pt.title || pt.text),
+      columns: b.columns.map((col) => ({ ...col, points: lines(col.points) })),
+    })),
     bonuses: c.bonuses.filter((b) => b.title.trim()),
     testimonials: c.testimonials.filter((t) => t.text.trim() || t.imageUrl.trim() || t.videoUrl.trim()),
     faqs: c.faqs.filter((f) => f.question.trim() && f.answer.trim()),
+    footer: { ...c.footer, links: c.footer.links.map((l) => ({ label: l.label.trim(), url: l.url.trim() })).filter((l) => l.url) },
     productDetails: c.productDetails
       .map((d) => ({ ...d, description: d.description.trim(), points: lines(d.points) }))
       .filter((d) => d.description || d.points.length),

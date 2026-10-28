@@ -10,6 +10,7 @@ import {
   productFileKey,
   productFileKeyPrefix,
 } from "@/lib/product-file-kinds";
+import { refreshStorefront } from "@/lib/revalidate";
 
 /**
  * Step 2 of an admin file upload: after the browser's PUT succeeds, confirm
@@ -64,5 +65,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  refreshStorefront();
   return NextResponse.json({ ok: true, fileName: file.name, size, uploadedAt: file.uploadedAt });
 }

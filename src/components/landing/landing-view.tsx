@@ -7,7 +7,7 @@ import { getActiveOffer, getActiveOffers } from "@/lib/offers";
 import { offerPack, productPack } from "@/lib/checkout-options";
 import { discountPercent, formatPrice } from "@/lib/pricing";
 import { formatBytes } from "@/lib/product-file-kinds";
-import { fillPricePlaceholders, label as labelOf, sectionOrder, type LabelKey, type LandingContent, type SectionKey } from "@/lib/landing-content";
+import { blockIdOf, fillPricePlaceholders, label as labelOf, sectionOrder, type LabelKey, type LandingContent, type SectionKey } from "@/lib/landing-content";
 import { Countdown } from "./countdown";
 import { SmartImage } from "@/components/media/smart-image";
 import { videoPoster, withTransform } from "@/lib/media";
@@ -46,6 +46,7 @@ export async function loadLanding(page: LandingPageRecord) {
       offers: [],
       endsAt,
       combo: { offer, products },
+      ratingBars: null,
     };
   }
 
@@ -59,7 +60,16 @@ export async function loadLanding(page: LandingPageRecord) {
     .map((id) => allOffers.find((o) => o.id === id))
     .filter((o): o is NonNullable<typeof o> => !!o);
 
-  return { ...detail, offers, endsAt, combo: null };
+  // Star breakdown: from approved reviews, or 100% five stars when the shown rating is a flat 5.0.
+  let ratingBars: number[] | null = null;
+  if (productRow.ratingOverride === null) {
+    const reviews = await db.orm.public.Review.where({ productId: productRow.id, status: "APPROVED" }).all();
+    if (reviews.length) ratingBars = [5, 4, 3, 2, 1].map((star) => Math.round((reviews.filter((r) => r.rating === star).length / reviews.length) * 100));
+  } else if (productRow.ratingOverride === 5) {
+    ratingBars = [100, 0, 0, 0, 0];
+  }
+
+  return { ...detail, offers, endsAt, combo: null, ratingBars };
 }
 
 /** "PDF · 2.4 MB" for the file a product delivers, when it's an uploaded file. */
@@ -86,7 +96,7 @@ function Section({ id, eyebrow, title, children, className = "" }: { id?: string
 
 export function LandingView({ page, data }: { page: LandingPageRecord; data: Loaded }) {
   const { content } = page;
-  const { product, images, ratingSummary, offers, features, endsAt, combo } = data;
+  const { product, images, ratingSummary, offers, features, endsAt, combo, ratingBars } = data;
   const t = (key: LabelKey) => labelOf(content, key);
   // What the page headlines: the combo on a combo page, otherwise the product.
   const sale = combo
@@ -99,7 +109,9 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
   const percentOff = discountPercent(sale.price, sale.originalPrice);
   const announcement = fillPricePlaceholders(content.announcement, sale);
   const cta = content.ctaLabel || "Get instant access";
-  const inside = content.inside.length || combo ? content.inside : features.map((f) => ({ title: f.label, description: "" }));
+  const inside = content.inside.length || combo ? content.inside : features.map((f) => ({ title: f.label, description: "", tag: "", imageUrl: "" }));
+  // Longer copy may mention the price; {price} etc. keep it in step with the product.
+  const fill = (text: string) => fillPricePlaceholders(text, sale);
   const bonusValue = content.bonuses.reduce((sum, b) => sum + b.value, 0);
   const valueItems = combo
     ? combo.products.map((d) => ({ id: d.product.id, name: d.product.name, value: d.product.originalPrice ?? d.product.price }))
@@ -150,7 +162,37 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
     <img src={withTransform(url, "w-1200")} alt="" loading="lazy" className="lp-card mb-5 block h-auto w-full" />
   );
 
+  // Tap an image to open it full size (screenshots and charts are hard to read small).
+  const zoomable = (url: string, image: React.ReactNode) => (
+    <a href={url} target="_blank" rel="noreferrer" className="block cursor-zoom-in">{image}</a>
+  );
+
   const render: Record<SectionKey, () => React.ReactNode> = {
+    ratings: () => ratingSummary.count > 0 && (
+      <Section title={t("ratingsTitle")}>
+        <div className="lp-card flex flex-col items-center gap-6 p-6 sm:flex-row sm:p-8">
+          <div className="flex flex-col items-center gap-1.5 sm:w-44 sm:shrink-0">
+            <span className="text-5xl font-semibold tabular-nums">{ratingSummary.average.toFixed(1)}</span>
+            {stars("")}
+            <span className="text-sm text-muted-foreground">({ratingSummary.count.toLocaleString("en-IN")} {t("ratingsCount")})</span>
+          </div>
+          {ratingBars && (
+            <ul className="flex w-full flex-col gap-2">
+              {ratingBars.map((pct, i) => (
+                <li key={i} className="flex items-center gap-3 text-sm">
+                  <span className="w-8 shrink-0 tabular-nums">{5 - i} ★</span>
+                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                    <span className="block h-full rounded-full bg-chart" style={{ width: `${pct}%` }} />
+                  </span>
+                  <span className="w-10 shrink-0 text-right tabular-nums text-muted-foreground">{pct}%</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Section>
+    ),
+
     products: () => combo && (
       <Section eyebrow={t("productsEyebrow")} title={t("productsTitle")}>
         <ol className="flex flex-col gap-5">
@@ -264,11 +306,24 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
 
     inside: () => inside.length > 0 && (
       <Section eyebrow={t("insideEyebrow")} title={content.insideTitle || "What's inside"}>
-        <ol className="flex flex-col gap-3">
-          {inside.map((item, i) => (
+        <ol className={`grid gap-3 ${inside.some((item) => item.imageUrl) ? "sm:grid-cols-2 sm:gap-4" : ""}`}>
+          {inside.map((item, i) => item.imageUrl ? (
+            // An item with a picture (e.g. a week of the course): picture on top, uncropped.
+            <li key={`${item.title}-${i}`} className="lp-card flex flex-col overflow-hidden">
+              {zoomable(item.imageUrl,
+                // eslint-disable-next-line @next/next/no-img-element -- image of unknown aspect; ImageKit resizes it
+                <img src={withTransform(item.imageUrl, "w-800")} alt={item.tag || item.title} loading="lazy" className="block h-auto w-full" />)}
+              <span className="flex flex-col gap-1.5 p-5">
+                {item.tag && <span className="lp-eyebrow">{item.tag}</span>}
+                <span className="font-semibold">{item.title}</span>
+                {item.description && <span className="text-sm text-muted-foreground">{item.description}</span>}
+              </span>
+            </li>
+          ) : (
             <li key={`${item.title}-${i}`} className="lp-card flex gap-4 p-5">
               <span className="lp-number shrink-0">{String(i + 1).padStart(2, "0")}</span>
               <span className="flex flex-col gap-1">
+                {item.tag && <span className="lp-eyebrow">{item.tag}</span>}
                 <span className="font-semibold">{item.title}</span>
                 {item.description && <span className="text-sm text-muted-foreground">{item.description}</span>}
               </span>
@@ -313,8 +368,9 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
               {item.videoUrl ? (
                 <video src={item.videoUrl} poster={videoPoster(item.videoUrl)} controls playsInline preload="none" className="w-full bg-black" />
               ) : item.imageUrl && (
-                // eslint-disable-next-line @next/next/no-img-element -- screenshots keep their natural height; ImageKit resizes them
-                <img src={withTransform(item.imageUrl, "w-720")} alt={item.name ? `Message from ${item.name}` : "Customer message"} loading="lazy" className="w-full" />
+                zoomable(item.imageUrl,
+                  // eslint-disable-next-line @next/next/no-img-element -- screenshots keep their natural height; ImageKit resizes them
+                  <img src={withTransform(item.imageUrl, "w-720")} alt={item.name ? `Message from ${item.name}` : "Customer message"} loading="lazy" className="w-full" />)
               )}
               {(item.text || item.name) && (
                 <figcaption className="flex flex-col gap-2 p-4">
@@ -381,7 +437,7 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
                 {f.question}
                 <ChevronDown className="size-5 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
               </summary>
-              <p className="px-5 pb-5 text-sm whitespace-pre-line text-muted-foreground">{f.answer}</p>
+              <p className="px-5 pb-5 text-sm whitespace-pre-line text-muted-foreground">{fill(f.answer)}</p>
             </details>
           ))}
         </div>
@@ -438,6 +494,95 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
         <div className="flex justify-center">{ctaButton()}</div>
       </Section>
     ),
+  };
+
+  // Only web, email and phone links, so a typo can't become a script link.
+  const footerLinks = content.footer.links.filter((l) => /^(https?:\/\/|mailto:|tel:)/i.test(l.url.trim()));
+  const footerShown = !!(content.footer.brand || content.footer.tagline || footerLinks.length || content.footer.note);
+
+  // Plain paragraphs, split on blank lines; single line breaks are kept.
+  const paragraphs = (text: string, className: string) => text && (
+    <div className={`flex flex-col gap-4 ${className}`}>
+      {fill(text).split(/\n\s*\n/).map((para, i) => <p key={i} className="whitespace-pre-line">{para}</p>)}
+    </div>
+  );
+  const pointIcon = {
+    number: null,
+    check,
+    cross: <X className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden="true" />,
+    bullet: <span className="mt-2.5 size-1.5 shrink-0 rounded-full bg-chart" aria-hidden="true" />,
+  };
+
+  const renderBlock = (id: string) => {
+    const block = content.blocks.find((b) => b.id === id);
+    if (!block) return null;
+    const hasContent = block.title || block.body || block.quote || block.points.length || block.columns.length || block.after || block.imageUrl;
+    if (!hasContent) return null;
+    return (
+      <Section eyebrow={block.eyebrow} title={block.title}>
+        <div className="flex flex-col gap-6">
+          {block.imageUrl && zoomable(block.imageUrl,
+            // Wide images fill the width; tall ones (screenshots) are capped to the screen height.
+            // eslint-disable-next-line @next/next/no-img-element -- image of unknown aspect; ImageKit resizes it
+            <img src={withTransform(block.imageUrl, "w-1200")} alt="" loading="lazy" className="lp-card mx-auto block h-auto max-h-[85vh] w-auto max-w-full" />
+          )}
+          {paragraphs(block.body, "text-base sm:text-lg")}
+          {block.quote && (
+            <blockquote className="lp-card lp-card-glow lp-quote p-5 text-lg font-medium whitespace-pre-line sm:p-6 sm:text-xl">
+              {fill(block.quote)}
+            </blockquote>
+          )}
+          {block.points.length > 0 && (
+            block.pointStyle === "number" ? (
+              <ol className="grid gap-3 sm:grid-cols-3">
+                {block.points.map((pt, i) => (
+                  <li key={i} className="lp-card flex flex-col gap-2 p-5">
+                    <span className="lp-number">{String(i + 1).padStart(2, "0")}</span>
+                    {pt.title && <span className="font-semibold">{pt.title}</span>}
+                    {pt.text && <span className="text-sm text-muted-foreground">{fill(pt.text)}</span>}
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {block.points.map((pt, i) => (
+                  <li key={i} className="lp-card flex items-start gap-3 p-4">
+                    {pointIcon[block.pointStyle]}
+                    <span className="flex flex-col gap-1">
+                      {pt.title && <span className="font-semibold">{pt.title}</span>}
+                      {pt.text && <span className={pt.title ? "text-sm text-muted-foreground" : ""}>{fill(pt.text)}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )
+          )}
+          {block.columns.length > 0 && (
+            <div className={`grid gap-4 ${block.columns.length === 3 ? "lg:grid-cols-3" : block.columns.length === 2 ? "sm:grid-cols-2" : ""}`}>
+              {block.columns.map((col, i) => (
+                <div key={i} className={`lp-card flex flex-col gap-3 p-5 ${col.tone === "good" ? "lp-card-glow" : ""}`}>
+                  {col.tag && <span className="lp-eyebrow">{col.tag}</span>}
+                  {col.title && <h3 className="text-lg font-semibold">{col.title}</h3>}
+                  <ul className="flex flex-col gap-2.5 text-sm">
+                    {col.points.map((pt, j) => (
+                      <li key={j} className="flex items-start gap-2">
+                        {col.tone === "good"
+                          ? <Check className="mt-0.5 size-4 shrink-0 text-chart" aria-hidden="true" />
+                          : <X className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />}
+                        <span>{pt}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {col.note && <p className="mt-auto border-t border-border pt-3 text-sm font-medium">{col.note}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+          {paragraphs(block.after, "text-base sm:text-lg")}
+          {block.showButton && <div className="flex justify-center">{ctaButton()}</div>}
+        </div>
+      </Section>
+    );
   };
 
   return (
@@ -532,7 +677,30 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
         </div>
       </header>
 
-      {sections.map((s) => <Fragment key={s.key}>{render[s.key]()}</Fragment>)}
+      {sections.map((s) => {
+        const blockId = blockIdOf(s.key);
+        return <Fragment key={s.key}>{blockId ? renderBlock(blockId) : render[s.key as SectionKey]()}</Fragment>;
+      })}
+
+      {footerShown && (
+        <section className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-5">
+          <div className="lp-card flex flex-col items-center gap-4 p-6 text-center sm:p-8">
+            {content.footer.brand && <p className="lp-heading">{content.footer.brand}</p>}
+            {content.footer.tagline && <p className="lp-eyebrow">{content.footer.tagline}</p>}
+            {footerLinks.length > 0 && (
+              <ul className="flex w-full flex-col gap-2 sm:max-w-sm">
+                {footerLinks.map((link) => (
+                  <li key={link.url}>
+                    <a href={link.url} target={link.url.startsWith("mailto:") ? undefined : "_blank"} rel="noreferrer"
+                      className="lp-cta lp-cta-outline h-11 w-full px-4 text-sm">{link.label || link.url}</a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {content.footer.note && <p className="text-xs whitespace-pre-line text-muted-foreground">{content.footer.note}</p>}
+          </div>
+        </section>
+      )}
 
       {content.display.stickyBar && (
         <StickyCta

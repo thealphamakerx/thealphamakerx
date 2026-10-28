@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
 import { getProductBySlug } from "@/lib/products";
 import { getApprovedReviews } from "@/lib/reviews";
 import { siteConfig } from "@/config/site";
@@ -13,7 +14,17 @@ import { StarRating } from "@/components/shared/star-rating";
 import { Badge } from "@/components/ui/badge";
 import { Check, Eye } from "lucide-react";
 
-export const dynamic = "force-dynamic";
+// Cached and served instantly; rebuilt every 5 minutes, or right away after an admin change.
+export const revalidate = 300;
+
+/** Listed products are built ahead at deploy time; others on their first visit. */
+export async function generateStaticParams() {
+  try {
+    return (await db.orm.public.Product.where({ isActive: true }).all()).map((p) => ({ slug: p.slug }));
+  } catch {
+    return [];
+  }
+}
 
 export async function generateMetadata({
   params,

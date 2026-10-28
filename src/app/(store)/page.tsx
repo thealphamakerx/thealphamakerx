@@ -8,7 +8,8 @@ import { Testimonials } from "@/components/storefront/testimonials";
 import { Faq } from "@/components/storefront/faq";
 import { Cta } from "@/components/storefront/cta";
 
-export const dynamic = "force-dynamic";
+// Cached and served instantly; rebuilt every 5 minutes, or right away after an admin change.
+export const revalidate = 300;
 
 export default function HomePage() {
   return (

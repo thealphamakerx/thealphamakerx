@@ -6,6 +6,7 @@ import { SLUG_RE, landingContentSchema } from "@/lib/landing";
 import { isMainHost, normalizeDomain } from "@/lib/hosts";
 import { isUniqueViolation } from "@/lib/admin-offers";
 import { getAllOffers } from "@/lib/offers";
+import { refreshStorefront } from "@/lib/revalidate";
 
 const DOMAIN_RE = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
@@ -50,6 +51,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext<"/api
   try {
     const updated = await db.orm.public.LandingPage.where({ id }).update(values);
     if (!updated) return NextResponse.json({ error: "Landing page not found" }, { status: 404 });
+    refreshStorefront();
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (isUniqueViolation(error)) return NextResponse.json({ error: "That slug or domain is already used by another landing page." }, { status: 409 });
@@ -61,5 +63,6 @@ export async function DELETE(request: NextRequest, { params }: RouteContext<"/ap
   if (!(await getAdminSession(request.headers))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
   await db.orm.public.LandingPage.where({ id }).delete();
+  refreshStorefront();
   return NextResponse.json({ ok: true });
 }

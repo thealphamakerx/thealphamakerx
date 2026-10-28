@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { getAdminSession } from "@/lib/admin-auth";
 import { SLUG_RE } from "@/lib/landing-content";
 import { isUniqueViolation } from "@/lib/admin-offers";
+import { refreshStorefront } from "@/lib/revalidate";
 
 /** A new product starts unpublished, so it can be filled in before buyers see it. */
 export async function POST(request: NextRequest) {
@@ -16,6 +17,7 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Enter a name, URL slug and price." }, { status: 400 });
   try {
     const product = await db.orm.public.Product.create({ ...parsed.data, isActive: false });
+    refreshStorefront();
     return NextResponse.json({ id: product.id }, { status: 201 });
   } catch (error) {
     if (isUniqueViolation(error)) return NextResponse.json({ error: "That URL slug is already used by another product." }, { status: 409 });

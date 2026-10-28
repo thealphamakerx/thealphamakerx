@@ -247,6 +247,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
 }
 .lp-card { background: var(--card); border: 1px solid var(--border); border-radius: 1rem; }
 .lp-card-glow { border-color: color-mix(in oklab, var(--primary) 45%, transparent); box-shadow: var(--lp-glow); }
+.lp-quote { border-left: 4px solid var(--primary); }
 .lp-number { font-family: var(--font-heading), serif; font-size: 1.75rem; line-height: 1; color: var(--chart); }
 .lp-cover { box-shadow: 0 30px 60px -20px #000c, var(--lp-glow, 0 0 40px -8px var(--primary)); border: 1px solid color-mix(in oklab, var(--primary) 40%, transparent); }
 .lp-cta {

@@ -5,6 +5,7 @@ import { productUpdateSchema } from "@/lib/validations/product";
 import { authPool } from "@/lib/auth";
 import { isUniqueViolation } from "@/lib/admin-offers";
 import { deleteObject } from "@/lib/storage";
+import { refreshStorefront } from "@/lib/revalidate";
 
 export async function PATCH(
   request: NextRequest,
@@ -49,6 +50,7 @@ export async function PATCH(
     }
   }
 
+  refreshStorefront();
   return NextResponse.json({ ok: true });
 }
 
@@ -79,5 +81,6 @@ export async function DELETE(request: NextRequest, { params }: RouteContext<"/ap
   for (const key of [product.digitalFileKey, product.previewFileKey]) {
     if (key) await deleteObject(key).catch(() => {});
   }
+  refreshStorefront();
   return NextResponse.json({ ok: true });
 }
