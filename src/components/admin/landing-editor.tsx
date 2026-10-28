@@ -157,7 +157,6 @@ export function LandingEditor({ page, products, offers }: { page: Page; products
           {([
             ["heroPrice", "Show the price in the hero"],
             ["heroRating", "Show the star rating in the hero (when the product has reviews)"],
-            ["stickyBar", "Show the sticky buy bar at the bottom while scrolling"],
           ] as const).map(([key, text]) => (
             <label key={key} className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={content.display[key]} onChange={(e) => set({ display: { ...content.display, [key]: e.target.checked } })} className="size-4 accent-[var(--primary)]" />
@@ -310,10 +309,6 @@ export function LandingEditor({ page, products, offers }: { page: Page; products
                 />
               </Field>
               <Field label="Text after (optional)"><TextArea rows={3} value={block.after} onChange={(e) => update({ after: e.target.value })} /></Field>
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={block.showButton} onChange={(e) => update({ showButton: e.target.checked })} className="size-4 accent-[var(--primary)]" />
-                Show the buy button at the end
-              </label>
             </>
           )}
         />

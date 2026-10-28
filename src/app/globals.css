@@ -261,3 +261,49 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outli
 /* Secondary buy button, e.g. "Buy just this" next to a combo. */
 .lp-cta-outline { background: transparent; color: var(--foreground); border: 1px solid color-mix(in oklab, var(--primary) 60%, transparent); box-shadow: none; }
 .lp-cta-outline:hover { background: color-mix(in oklab, var(--primary) 15%, transparent); box-shadow: none; }
+
+/* Offer timer: HH : MM : SS boxes. */
+.lp-timer-tile {
+  position: relative; display: inline-flex; align-items: baseline; gap: 1px; overflow: hidden;
+  min-width: 2.3em; justify-content: center; padding: .15em .35em; border-radius: .4rem;
+  background: color-mix(in oklab, #000 45%, transparent); color: #fff;
+  font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2;
+}
+.lp-timer-unit { font-size: .65em; opacity: .7; font-weight: 600; }
+.lp-timer-colon { animation: lp-blink 1s steps(1) infinite; }
+.lp-timer-tick { display: inline-block; animation: lp-tick .35s ease-out; }
+@keyframes lp-blink { 50% { opacity: .25; } }
+@keyframes lp-tick { from { transform: translateY(-60%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+/* Bottom buy bar. */
+.lp-sticky { transform: translateY(110%); transition: transform .5s cubic-bezier(.2, .9, .3, 1.2); }
+.lp-sticky.lp-sticky-in { transform: translateY(0); }
+.lp-sticky-card {
+  background: color-mix(in oklab, var(--background) 92%, transparent); backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in oklab, var(--primary) 50%, transparent);
+  box-shadow: 0 -10px 40px -12px color-mix(in oklab, var(--primary) 60%, transparent);
+}
+.lp-sticky-timer {
+  color: var(--primary-foreground);
+  background: linear-gradient(90deg, var(--primary), oklch(65% .2 50), var(--primary));
+  background-size: 200% 100%; animation: lp-slide 4s linear infinite;
+}
+.lp-save-badge { background: color-mix(in oklab, var(--success, #16a34a) 20%, transparent); color: var(--success, #16a34a); }
+.lp-flame { animation: lp-flame 1.2s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes lp-flame { 0%, 100% { transform: scale(1) rotate(-4deg); } 50% { transform: scale(1.2) rotate(4deg); } }
+@keyframes lp-slide { to { background-position: -200% 0; } }
+/* Pulsing ring plus a light sweep across the button. */
+.lp-cta-pulse { position: relative; overflow: hidden; animation: lp-pulse 2s ease-in-out infinite; }
+.lp-cta-pulse::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-120%) skewX(-20deg);
+  background: linear-gradient(90deg, transparent, #fff6, transparent); animation: lp-shine 3s ease-in-out infinite;
+}
+@keyframes lp-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 70%, transparent); transform: scale(1); }
+  50% { box-shadow: 0 0 0 10px transparent; transform: scale(1.04); }
+}
+@keyframes lp-shine { 0%, 55% { transform: translateX(-120%) skewX(-20deg); } 100% { transform: translateX(220%) skewX(-20deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .lp-timer-colon, .lp-timer-tick, .lp-sticky-timer, .lp-flame, .lp-cta-pulse, .lp-cta-pulse::after { animation: none; }
+  .lp-sticky { transition: none; }
+}

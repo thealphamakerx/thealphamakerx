@@ -137,13 +137,6 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
   // Several packs: buttons scroll to the pack choice. One pack, or the pack section hidden: straight to checkout.
   const direct = singlePack || !offersShown;
 
-  const ctaButton = (id?: string) => {
-    const text = <>{cta} — {formatPrice(sale.price)}</>;
-    const className = "lp-cta h-14 w-full px-8 text-base sm:w-auto";
-    return direct
-      ? <CheckoutLink id={id} href={checkoutHref(packs[0])} className={className}>{text}</CheckoutLink>
-      : <a id={id} href="#offers" className={className}>{text}</a>;
-  };
   const check = <Check className="mt-0.5 size-5 shrink-0 text-chart" aria-hidden="true" />;
 
   const stars = (className: string) => (
@@ -273,7 +266,6 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
               {t("valueTotal")} <span className="line-through tabular-nums">{formatPrice(sale.originalPrice)}</span>
               {" · "}{t("youSave")} <span className="font-semibold text-success tabular-nums">{formatPrice(sale.originalPrice - sale.price)}</span>
             </p>
-            {ctaButton()}
           </div>
         )}
       </Section>
@@ -413,7 +405,6 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
             {worth > sale.price && <p className="text-sm text-muted-foreground">{t("valueTotal")} <span className="line-through">{formatPrice(worth)}</span></p>}
             <p className="text-lg">{t("valueToday")} <span className="text-3xl font-semibold tabular-nums">{formatPrice(sale.price)}</span></p>
           </div>
-          <div className="flex justify-center">{ctaButton()}</div>
         </div>
       </Section>
     ),
@@ -446,11 +437,9 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
 
     offers: () => (
       <Section id="offers" eyebrow={t("offersEyebrow")} title={singlePack ? t("offersTitleSingle") : t("offersTitle")} className="scroll-mt-4">
-        {endsAt && (
-          <p className="mb-6 flex flex-wrap items-center justify-center gap-2 text-center text-sm">
-            {t("countdown")} <Countdown endsAt={endsAt} className="inline-flex gap-1.5 text-accent-foreground" />
-          </p>
-        )}
+        <p className="mb-6 flex flex-wrap items-center justify-center gap-2 text-center text-sm">
+          {t("countdown")} <Countdown endsAt={endsAt} variant="tiles" />
+        </p>
         <div className={`grid gap-4 ${packs.length > 1 ? "sm:grid-cols-2" : ""}`}>
           {packs.map((pack, i) => {
             const saved = pack.compareAt && pack.compareAt > pack.price ? pack.compareAt - pack.price : 0;
@@ -490,8 +479,7 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
     closing: () => (content.closingTitle || content.closingText) && (
       <Section className="text-center">
         {content.closingTitle && <h2 className="lp-heading mb-4">{content.closingTitle}</h2>}
-        {content.closingText && <p className="mb-8 whitespace-pre-line text-muted-foreground">{content.closingText}</p>}
-        <div className="flex justify-center">{ctaButton()}</div>
+        {content.closingText && <p className="whitespace-pre-line text-muted-foreground">{content.closingText}</p>}
       </Section>
     ),
   };
@@ -579,36 +567,32 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
             </div>
           )}
           {paragraphs(block.after, "text-base sm:text-lg")}
-          {block.showButton && <div className="flex justify-center">{ctaButton()}</div>}
         </div>
       </Section>
     );
   };
 
   return (
-    <div className="lp flex flex-1 flex-col pb-20" lang={content.language}>
+    <div className="lp flex flex-1 flex-col pb-32" lang={content.language}>
       <LandingTracker slug={page.slug} enabled={page.isActive} />
-      {(announcement || endsAt) && (
-        <div className="lp-announcement text-xs font-semibold uppercase tracking-[0.12em] sm:text-sm">
-          {announcement && (
-            // Scrolling ticker. Two identical halves, so sliding by half loops seamlessly.
-            <div className="lp-marquee py-2.5">
-              <span className="sr-only">{announcement}</span>
-              <div className="lp-marquee-track" aria-hidden="true">
-                {Array.from({ length: 12 }, (_, i) => (
-                  <span key={i} className="lp-marquee-item">{announcement}<span className="lp-marquee-dot">✦</span></span>
-                ))}
-              </div>
+      <div className="lp-announcement text-xs font-semibold uppercase tracking-[0.12em] sm:text-sm">
+        {announcement && (
+          // Scrolling ticker. Two identical halves, so sliding by half loops seamlessly.
+          <div className="lp-marquee py-2.5">
+            <span className="sr-only">{announcement}</span>
+            <div className="lp-marquee-track" aria-hidden="true">
+              {Array.from({ length: 12 }, (_, i) => (
+                <span key={i} className="lp-marquee-item">{announcement}<span className="lp-marquee-dot">✦</span></span>
+              ))}
             </div>
-          )}
-          {endsAt && (
-            <p className={`flex items-center justify-center gap-2 px-4 pb-2.5 normal-case tracking-normal ${announcement ? "" : "pt-2.5"}`}>
-              {t("countdown")}
-              <Countdown endsAt={endsAt} className="inline-flex gap-1.5" />
-            </p>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+        <p className={`flex flex-wrap items-center justify-center gap-2 px-4 pb-2.5 normal-case tracking-normal ${announcement ? "" : "pt-2.5"}`}>
+          <span className="lp-flame" aria-hidden="true">🔥</span>
+          {t("countdown")}
+          <Countdown endsAt={endsAt} variant="tiles" />
+        </p>
+      </div>
 
       {/* Hero — always first */}
       <header className="lp-hero relative overflow-hidden">
@@ -635,10 +619,7 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
                 )}
               </div>
             )}
-            <div className="flex flex-col items-center gap-3 md:items-start">
-              {ctaButton("hero-cta")}
-              {t("heroTrust") && <p className="text-xs text-muted-foreground">{t("heroTrust")}</p>}
-            </div>
+            {t("heroTrust") && <p className="text-xs text-muted-foreground">{t("heroTrust")}</p>}
             {content.display.heroRating && ratingSummary.count > 0 && (
               <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground md:justify-start">
                 {stars("")}
@@ -702,14 +683,15 @@ export function LandingView({ page, data }: { page: LandingPageRecord; data: Loa
         </section>
       )}
 
-      {content.display.stickyBar && (
-        <StickyCta
-          price={formatPrice(sale.price)}
-          compareAt={percentOff !== null ? formatPrice(sale.originalPrice!) : null}
-          label={cta}
-          checkoutHref={direct ? checkoutHref(packs[0]) : null}
-        />
-      )}
+      <StickyCta
+        price={formatPrice(sale.price)}
+        compareAt={percentOff !== null ? formatPrice(sale.originalPrice!) : null}
+        percentOff={percentOff}
+        label="Order Now"
+        checkoutHref={direct ? checkoutHref(packs[0]) : null}
+        endsAt={endsAt}
+        timerLabel={t("countdown")}
+      />
     </div>
   );
 }
