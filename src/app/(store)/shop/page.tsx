@@ -1,18 +1,14 @@
 import Link from "next/link";
 import { ProductCard } from "@/components/product/product-card";
 import { EmptyState } from "@/components/shared/empty-state";
-import { unstable_cache } from "next/cache";
-import { getAllProducts } from "@/lib/products";
-import { CATALOG_TAG } from "@/lib/revalidate";
-
-// The page reads ?page=, so it renders per request, but the product list is cached.
-const getShopPage = unstable_cache((page: number) => getAllProducts(page), ["shop-page"], { tags: [CATALOG_TAG], revalidate: 300 });
+import { cachedProducts } from "@/lib/catalog-cache";
 
 export default async function ShopPage({ searchParams }: PageProps<"/shop">) {
+  // The page reads ?page=, so it renders per request, but the product list is cached.
   const { page: pageParam } = await searchParams;
   const page = Math.max(1, Number(pageParam) || 1);
 
-  const { products, totalCount, totalPages } = await getShopPage(page);
+  const { products, totalCount, totalPages } = await cachedProducts(page);
 
   return (
     <main className="flex-1 px-6 py-12 md:px-16">

@@ -3,10 +3,8 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { CheckoutPanel, type AddOn, type Pack } from "@/components/checkout/checkout-panel";
 import { CheckoutTracker } from "@/components/checkout/checkout-tracker";
-import { getActiveOffer, getActiveOffers, getActiveOffersForProduct } from "@/lib/offers";
-import { getLandingPage } from "@/lib/landing";
+import { cachedActiveOffer, cachedActiveOffers, cachedActiveProduct, cachedLandingPage } from "@/lib/catalog-cache";
 import { pickUtm, VISITOR_ID_RE, type Utm } from "@/lib/tracking";
-import { db } from "@/lib/db";
 import { activeProductBySlug, addOnOptions, offerPack, productPack } from "@/lib/checkout-options";
 
 export const dynamic = "force-dynamic";
@@ -17,13 +15,13 @@ export default async function CheckoutPage({ searchParams }: PageProps<"/checkou
   const one = (key: string) => (typeof params[key] === "string" ? (params[key] as string) : undefined);
 
   // Arriving from a landing page: ?lp=<slug>&vid=<visitor>&utm_…, plus the pack clicked.
-  const landing = one("lp") ? await getLandingPage({ slug: one("lp")! }) : null;
+  const landing = one("lp") ? await cachedLandingPage(one("lp")!) : null;
   const vid = one("vid");
   const visitorId = vid && VISITOR_ID_RE.test(vid) ? vid : undefined;
   const utm = pickUtm(params);
 
   // A combo landing page: the combo, or any one of its products on its own.
-  const landingCombo = landing?.content.comboOfferId ? await getActiveOffer({ id: landing.content.comboOfferId }) : null;
+  const landingCombo = landing?.content.comboOfferId ? await cachedActiveOffer({ id: landing.content.comboOfferId }) : null;
   if (landing && landingCombo) {
     const products = await Promise.all(landingCombo.items.map((i) => activeProductBySlug(i.slug)));
     const comboProducts = products.filter((p) => !!p);
@@ -43,8 +41,8 @@ export default async function CheckoutPage({ searchParams }: PageProps<"/checkou
   }
 
   // ?offer=<slug> checks out a combo; ?product=<slug> a product, with its combos offered as upgrades.
-  const offer = one("offer") ? await getActiveOffer({ slug: one("offer")! }) : null;
-  const landingProduct = landing ? await db.orm.public.Product.first({ id: landing.productId, isActive: true }) : null;
+  const offer = one("offer") ? await cachedActiveOffer({ slug: one("offer")! }) : null;
+  const landingProduct = landing ? await cachedActiveProduct({ id: landing.productId }) : null;
   const product = landingProduct ?? (!offer && one("product") ? await activeProductBySlug(one("product")!) : null);
 
   if (!offer && !product) {
@@ -62,7 +60,7 @@ export default async function CheckoutPage({ searchParams }: PageProps<"/checkou
   let addOns;
   if (landing && product) {
     // The landing page's own pack line-up and add-ons, so checkout matches what the ad promised.
-    const active = landing.content.offerIds.length ? await getActiveOffers() : [];
+    const active = landing.content.offerIds.length ? await cachedActiveOffers() : [];
     const landingOffers = landing.content.offerIds.map((id) => active.find((o) => o.id === id)).filter((o) => !!o);
     packs = [productPack(product), ...landingOffers.map(offerPack)];
     if (offer && !packs.some((p) => p.id === offer.id)) packs.push(offerPack(offer));
@@ -73,7 +71,7 @@ export default async function CheckoutPage({ searchParams }: PageProps<"/checkou
     packs = [offerPack(offer)];
     addOns = await addOnOptions({ exclude: offer.items.map((i) => i.productId) });
   } else {
-    packs = [productPack(product!), ...(await getActiveOffersForProduct(product!.id)).map(offerPack)];
+    packs = [productPack(product!), ...(await cachedActiveOffers()).filter((o) => o.items.some((i) => i.productId === product!.id)).map(offerPack)];
     addOns = await addOnOptions({ exclude: [product!.id] });
   }
 

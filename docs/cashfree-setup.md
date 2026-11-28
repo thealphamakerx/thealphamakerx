@@ -78,16 +78,18 @@ The handler verifies the exact raw body and timestamp using HMAC-SHA256 and a co
 
 Sources: [signature verification](https://www.cashfree.com/docs/payments/online/webhooks/signature-verification), [payment webhook payloads](https://www.cashfree.com/docs/api-reference/payments/latest/payments/webhooks), [refund webhook payloads](https://www.cashfree.com/docs/api-reference/payments/latest/refunds/webhooks).
 
-## 5. Schedule reconciliation every minute
+## 5. Schedule reconciliation every 30–60 minutes
 
-Configure a scheduler to make this request every minute:
+Configure a scheduler to make this request every 30–60 minutes:
 
 ```text
 POST https://thealphamakerx.in/api/internal/payments/reconcile
 Authorization: Bearer <PAYMENT_RECONCILE_SECRET>
 ```
 
-Store the authorization header in the scheduler's secret store. This endpoint is not public cron access. It processes up to 25 outstanding/recent orders per run, checks gateway status, retries unsubmitted refund requests with the same idempotency key, and retries queued email delivery. Paid orders from the last 180 days are also periodically checked for dashboard-created refunds. Older orders remain available for webhook updates and manual admin sync.
+Store the authorization header in the scheduler's secret store. This endpoint is not public cron access. It processes up to 25 outstanding/recent orders per run, checks gateway status, retries unsubmitted refund requests with the same idempotency key, and retries queued email delivery. Paid orders from the last 180 days are also checked for dashboard-created refunds, each at most once a day.
+
+Don't run it more often: every run wakes the database, and Neon only sleeps after 5 idle minutes, so an every-minute schedule keeps it awake (and billing compute) around the clock. Webhooks confirm payments within seconds and the confirmation page polls Cashfree directly, so this job is only a safety net. Older orders remain available for webhook updates and manual admin sync.
 
 Watch the scheduler's HTTP result and `failed` count. Investigate repeated failures in hosting logs and Cashfree delivery logs. Scale the batch/frequency with order volume. If your host has a short execution limit, use a scheduler/worker with enough runtime; don't rely on browser polling alone. Reconciliation runs sequentially to limit gateway load.
 

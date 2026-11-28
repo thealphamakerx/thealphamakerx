@@ -1,7 +1,7 @@
 import { landingMetadata, publishedLandingParams, renderLanding } from "@/components/landing/render-landing";
 
 // Cached and served instantly; rebuilt every 5 minutes, or right away when the page is saved in admin.
-export const revalidate = 300;
+export const revalidate = 3600; // Admin saves refresh these immediately (lib/revalidate); the hour is a backstop.
 
 export async function generateStaticParams() {
   return (await publishedLandingParams()).map(({ slug }) => ({ slug }));

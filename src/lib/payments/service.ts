@@ -60,7 +60,9 @@ async function submitRefund(refund: { id: string; orderId: string; cashfreeOrder
 export async function reconcileOutstandingPayments() {
   const { rows } = await paymentPool.query(`SELECT id FROM public."order" WHERE "cashfreeOrderId" IS NOT NULL
     AND "paymentEnvironment"=$1 AND (status='PENDING' OR "paymentStatus"='REFUND_PENDING' OR
-      (status='PAID' AND "createdAt">now()-interval '180 days'))
+      (status='PAID' AND "createdAt">now()-interval '180 days'
+        -- Paid orders are only swept for dashboard-made refunds, so once a day each is plenty.
+        AND ("lastPaymentSyncAt" IS NULL OR "lastPaymentSyncAt"<now()-interval '1 day')))
     ORDER BY "lastPaymentSyncAt" NULLS FIRST LIMIT 25`, [cashfreeEnvironment()]);
   let failed = 0;
   for (const order of rows) {

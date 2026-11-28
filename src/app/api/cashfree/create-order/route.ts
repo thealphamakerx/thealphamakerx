@@ -10,9 +10,12 @@ export async function POST(request: NextRequest) {
   if (!rateLimit(`cashfree-create:${getClientIp(request)}`, { windowMs: 60_000, max: 10 }).allowed) return NextResponse.json({ error: "Please wait before retrying." }, { status: 429 });
   const body = await request.json().catch(() => ({}));
   if (typeof body.orderId !== "string") return NextResponse.json({ error: "Order not found" }, { status: 404 });
-  const session = await auth.api.getSession({ headers: request.headers });
+  const token = request.headers.get("x-checkout-token");
   const order = await db.orm.public.Order.first({ id: body.orderId });
-  if (!order || !canAccessOrder(order, session?.user.id, request.headers.get("x-checkout-token"))) return NextResponse.json({ error: "Order not found" }, { status: 404 });
+  // Buyers are guests holding a checkout token; only fall back to a session lookup for signed-in owners.
+  const allowed = !!order && (canAccessOrder(order, undefined, token)
+    || canAccessOrder(order, (await auth.api.getSession({ headers: request.headers }))?.user.id, token));
+  if (!order || !allowed) return NextResponse.json({ error: "Order not found" }, { status: 404 });
   if (order.status === "PAID") return NextResponse.json({ paid: true });
   if (order.status !== "PENDING") return NextResponse.json({ error: "Order is not payable" }, { status: 409 });
   if (order.total === 0) {
@@ -35,8 +38,12 @@ export async function POST(request: NextRequest) {
     if (!reserved) return NextResponse.json({ error: "Order status changed. Please check your payment status." }, { status: 409 });
     const path = `/orders/${encodeURIComponent(gatewayOrderId)}`;
     let gateway;
-    try { gateway = await cashfreeRequest(path, cashfreeOrderSchema); }
-    catch (error) { if (!(error instanceof CashfreeError) || error.status !== 404) throw error; }
+    // A first attempt can't have a gateway order yet, so skip the lookup (one less round trip
+    // before the payment page). A racing duplicate request still lands on the 409 path below.
+    if (order.cashfreeOrderId) {
+      try { gateway = await cashfreeRequest(path, cashfreeOrderSchema); }
+      catch (error) { if (!(error instanceof CashfreeError) || error.status !== 404) throw error; }
+    }
     if (!gateway) {
       try {
         gateway = await cashfreeRequest("/orders", cashfreeOrderSchema, {

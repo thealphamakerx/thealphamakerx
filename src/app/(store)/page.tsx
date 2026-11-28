@@ -9,7 +9,7 @@ import { Faq } from "@/components/storefront/faq";
 import { Cta } from "@/components/storefront/cta";
 
 // Cached and served instantly; rebuilt every 5 minutes, or right away after an admin change.
-export const revalidate = 300;
+export const revalidate = 3600; // Admin saves refresh these immediately (lib/revalidate); the hour is a backstop.
 
 export default function HomePage() {
   return (

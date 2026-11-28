@@ -1,5 +1,4 @@
-import { db } from "@/lib/db";
-import { getAllProducts } from "@/lib/products";
+import { cachedActiveProduct, cachedProducts } from "@/lib/catalog-cache";
 import type { OfferWithItems } from "@/lib/offers";
 import type { AddOn, Pack } from "@/components/checkout/checkout-panel";
 
@@ -29,7 +28,7 @@ export function offerPack(offer: OfferWithItems): Pack {
 
 /** Active products to offer as add-ons: `onlyIds` in that order when given, otherwise every other product. */
 export async function addOnOptions({ exclude, onlyIds }: { exclude: string[]; onlyIds?: string[] }): Promise<AddOn[]> {
-  const { products } = await getAllProducts(1);
+  const { products } = await cachedProducts(1);
   const pick = onlyIds?.length
     ? onlyIds.map((id) => products.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p)
     : products;
@@ -39,5 +38,5 @@ export async function addOnOptions({ exclude, onlyIds }: { exclude: string[]; on
 }
 
 export async function activeProductBySlug(slug: string) {
-  return db.orm.public.Product.first({ slug, isActive: true });
+  return cachedActiveProduct({ slug });
 }
